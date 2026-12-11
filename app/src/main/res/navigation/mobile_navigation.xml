@@ -6,19 +6,19 @@
 
     <fragment
         android:id="@+id/navigation_tracking"
-        android:name="com.example.tempustrace.ui.tracking.TrackingFragment"
+        android:name="dev.andreicosovan.tempustrace.ui.tracking.TrackingFragment"
         android:label="Tracking"
         tools:layout="@layout/fragment_tracking" />
 
     <fragment
         android:id="@+id/navigation_dashboard"
-        android:name="com.example.tempustrace.ui.dashboard.DashboardFragment"
+        android:name="dev.andreicosovan.tempustrace.ui.dashboard.DashboardFragment"
         android:label="Dashboard"
         tools:layout="@layout/fragment_dashboard" />
 
     <fragment
         android:id="@+id/navigation_account"
-        android:name="com.example.tempustrace.ui.account.AccountFragment"
+        android:name="dev.andreicosovan.tempustrace.ui.account.AccountFragment"
         android:label="Account"
         tools:layout="@layout/fragment_account" />
 </navigation>

@@ -108,7 +108,7 @@ chmod +x gradlew
 ### Project Structure
 ```
 app/
-├── src/main/java/com/example/tempustrace/
+├── src/main/java/dev/andreicosovan/tempustrace/
 │   ├── data/              # Database entities, DAOs, and repositories
 │   ├── di/                # Dependency injection modules
 │   ├── ui/
@@ -130,7 +130,11 @@ data class WorkDay(
     val id: Long,
     val date: LocalDate,
     val startTime: LocalTime,
-    val endTime: LocalTime?
+    val endTime: LocalTime?,
+    val syncId: String,
+    val updatedAt: Long,
+    val deletedAt: Long?,
+    val dirty: Boolean
 )
 ```
 
@@ -142,7 +146,11 @@ data class Break(
     val workDayId: Long,        // Foreign key to WorkDay
     val startTime: LocalTime,
     val endTime: LocalTime?,
-    val durationMinutes: Int?
+    val durationMinutes: Int?,
+    val syncId: String,
+    val updatedAt: Long,
+    val deletedAt: Long?,
+    val dirty: Boolean
 )
 ```
 
