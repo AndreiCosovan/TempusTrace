@@ -1,15 +1,25 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
     alias(libs.plugins.ksp)
-    id("com.google.dagger.hilt.android") version "2.57.1"
+    alias(libs.plugins.hilt)
 }
-hilt {
-    enableAggregatingTask = false
+
+// Hilt 2.61's processor bundles a kotlin-metadata-jvm that stops at metadata 2.4.0.
+// Kotlin 2.5 emits 2.5.0 metadata, and the default aggregating task (hiltJavaCompile*)
+// fails while reading it. Force the metadata library to this project's Kotlin version.
+// https://github.com/google/dagger/issues/5415
+configurations.configureEach {
+    resolutionStrategy.force(libs.kotlin.metadata.jvm)
 }
 
 ksp {
     arg("room.schemaLocation", "$projectDir/schemas")
+}
+
+kotlin {
+    compilerOptions {
+        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_21)
+    }
 }
 
 android {
@@ -39,20 +49,12 @@ android {
         sourceCompatibility = JavaVersion.VERSION_21
         targetCompatibility = JavaVersion.VERSION_21
     }
-    kotlinOptions {
-        jvmTarget = "21"
-    }
     buildFeatures {
         viewBinding = true
         buildConfig = true
     }
-    sourceSets {
-        getByName("main") {
-            java.srcDir("build/generated/ksp/main/kotlin")
-        }
-        getByName("androidTest") {
-            assets.srcDir("$projectDir/schemas")
-        }
+    sourceSets.named("androidTest") {
+        assets.directories.add("$projectDir/schemas")
     }
     testOptions {
         unitTests.isIncludeAndroidResources = true
@@ -73,9 +75,9 @@ dependencies {
     implementation(libs.androidx.navigation.ui.ktx)
     implementation(libs.material)
     
-    // Room dependencies
+    // Room dependencies. room-ktx is an empty artifact since Room 2.7; its APIs
+    // (including withTransaction) ship in room-runtime.
     implementation(libs.androidx.room.runtime)
-    implementation(libs.androidx.room.ktx)
     ksp(libs.androidx.room.compiler)
 
     // DataStore
