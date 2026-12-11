@@ -134,7 +134,7 @@ We're especially interested in contributions for:
 
 Understanding the codebase:
 ```
-app/src/main/java/com/example/tempustrace/
+app/src/main/java/dev/andreicosovan/tempustrace/
 ├── data/                   # Database entities, DAOs, repositories
 │   ├── AppDatabase.kt     # Room database configuration
 │   ├── WorkDay.kt         # Work session entity

@@ -5,15 +5,19 @@ plugins {
     id("com.google.dagger.hilt.android") version "2.57.1"
 }
 hilt {
-enableAggregatingTask = false
+    enableAggregatingTask = false
+}
+
+ksp {
+    arg("room.schemaLocation", "$projectDir/schemas")
 }
 
 android {
-    namespace = "com.example.tempustrace"
+    namespace = "dev.andreicosovan.tempustrace"
     compileSdk = 36
 
     defaultConfig {
-        applicationId = "com.example.tempustrace"
+        applicationId = "dev.andreicosovan.tempustrace"
         minSdk = 34
         targetSdk = 36
         versionCode = 1
@@ -46,6 +50,13 @@ android {
         getByName("main") {
             java.srcDir("build/generated/ksp/main/kotlin")
         }
+        getByName("androidTest") {
+            assets.srcDir("$projectDir/schemas")
+        }
+    }
+    testOptions {
+        unitTests.isIncludeAndroidResources = true
+        unitTests.isReturnDefaultValues = true
     }
     buildToolsVersion = "36.0.0"
 }
@@ -80,6 +91,8 @@ dependencies {
     ksp(libs.androidx.hilt.compiler)
 
     testImplementation(libs.junit)
+    testImplementation(libs.androidx.test.core)
+    testImplementation(libs.robolectric)
     androidTestImplementation(libs.androidx.junit)
     androidTestImplementation(libs.androidx.espresso.core)
 }
