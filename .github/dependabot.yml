@@ -5,12 +5,39 @@ updates:
     schedule:
       interval: weekly
     open-pull-requests-limit: 5
+    # AGP, the Gradle wrapper, Kotlin/KSP, and Hilt have to move together.
+    # A semver-major of any one of them fails on its own: AGP 9 ships built-in
+    # Kotlin and rejects org.jetbrains.kotlin.android, the wrapper has to meet
+    # AGP's floor, KSP has a minimum Kotlin and Gradle, and Hilt 2.61 requires
+    # AGP 9. Ignore those majors so Dependabot does not open a broken standalone
+    # PR. Minor and patch updates still open, and stay grouped below.
+    ignore:
+      - dependency-name: "com.android.application*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "com.android.tools*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "gradle"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "gradle-wrapper"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "gradle/gradle-wrapper"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "org.jetbrains.kotlin*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "com.google.devtools.ksp*"
+        update-types: ["version-update:semver-major"]
+      - dependency-name: "com.google.dagger*"
+        update-types: ["version-update:semver-major"]
     groups:
-      # KSP releases are keyed to a Kotlin version (2.2.10 with 2.2.10-2.0.2).
+      # KSP releases are no longer keyed to an exact Kotlin version, but they
+      # still share a minimum Kotlin and Gradle and should land together.
       kotlin-ksp:
         patterns:
           - "org.jetbrains.kotlin*"
           - "com.google.devtools.ksp*"
+        update-types:
+          - "minor"
+          - "patch"
       # AGP releases declare a minimum Gradle wrapper version.
       android-gradle-plugin:
         patterns:
@@ -19,11 +46,17 @@ updates:
           - "gradle"
           - "gradle-wrapper"
           - "gradle/gradle-wrapper"
+        update-types:
+          - "minor"
+          - "patch"
       # Dagger Hilt artifacts and the Hilt Gradle plugin share one version.
       # androidx.hilt uses a separate version line and stays with AndroidX.
       hilt:
         patterns:
           - "com.google.dagger*"
+        update-types:
+          - "minor"
+          - "patch"
       # Minor and patch library bumps share one PR. Majors stay ungrouped.
       androidx-and-libraries:
         patterns:

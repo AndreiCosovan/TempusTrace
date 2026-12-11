@@ -1,7 +1,7 @@
 # TempusTrace
 
 [![Android](https://img.shields.io/badge/Android-34+-green.svg)](https://developer.android.com)
-[![Kotlin](https://img.shields.io/badge/Kotlin-2.2.10-blue.svg)](https://kotlinlang.org)
+[![Kotlin](https://img.shields.io/badge/Kotlin-2.5.0-blue.svg)](https://kotlinlang.org)
 [![API](https://img.shields.io/badge/API-34%2B-brightgreen.svg)](https://android-arsenal.com/api?level=34)
 
 TempusTrace is a modern Android time tracking application designed to help you monitor your work hours and breaks efficiently. Built with the latest Android technologies and following Material Design principles, it provides an intuitive interface for tracking daily work patterns and analyzing productivity metrics.
@@ -60,7 +60,7 @@ TempusTrace follows modern Android development best practices:
 ### Core Technologies
 - **Kotlin**: 100% Kotlin codebase
 - **Android SDK**: Target API 36, Minimum API 34
-- **Gradle**: 8.13 with Kotlin DSL
+- **Gradle**: 9.9.3 and Android Gradle Plugin 9.5.3, with AGP's built-in Kotlin
 
 ### Architecture Components
 - **Navigation Component**: Fragment navigation and deep linking
