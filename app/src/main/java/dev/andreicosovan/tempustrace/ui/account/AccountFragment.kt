@@ -7,15 +7,21 @@ import android.view.LayoutInflater
 import android.view.View
 import android.view.ViewGroup
 import android.widget.NumberPicker
+import androidx.core.view.isVisible
 import androidx.fragment.app.Fragment
 import androidx.fragment.app.viewModels
-import dev.andreicosovan.tempustrace.data.WorkTimeCalculator
-import dev.andreicosovan.tempustrace.databinding.FragmentAccountBinding
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 import com.google.android.material.snackbar.Snackbar
+import dagger.hilt.android.AndroidEntryPoint
 import dev.andreicosovan.tempustrace.BuildConfig
 import dev.andreicosovan.tempustrace.R
-import dagger.hilt.android.AndroidEntryPoint
-import java.util.*
+import dev.andreicosovan.tempustrace.data.WorkTimeCalculator
+import dev.andreicosovan.tempustrace.databinding.FragmentAccountBinding
+import java.time.Instant
+import java.time.ZoneId
+import java.time.format.DateTimeFormatter
+import java.util.Calendar
+import java.util.Locale
 
 
 @AndroidEntryPoint
@@ -80,6 +86,19 @@ class AccountFragment : Fragment() {
         binding.buttonSaveSettings.setOnClickListener {
             saveSettings()
         }
+
+        binding.buttonSignIn.setOnClickListener {
+            viewModel.signIn(requireActivity())
+        }
+        binding.buttonSyncNow.setOnClickListener {
+            viewModel.syncNow()
+        }
+        binding.buttonSignOut.setOnClickListener {
+            viewModel.signOut()
+        }
+        binding.buttonDeleteAccount.setOnClickListener {
+            confirmDeleteAccount()
+        }
     }
 
     // In AccountFragment.kt, update the observeViewModel() function:
@@ -102,6 +121,53 @@ class AccountFragment : Fragment() {
                 viewModel.resetSaveStatus()
             }
         }
+
+        viewModel.cloudSyncState.observe(viewLifecycleOwner) { state ->
+            bindCloudSync(state)
+        }
+    }
+
+    private fun bindCloudSync(state: CloudSyncState) {
+        val signedIn = state.signedIn
+        binding.containerSignedOut.isVisible = !signedIn
+        binding.containerSignedIn.isVisible = signedIn
+        binding.buttonSignIn.isEnabled = state.configured && !state.busy
+        binding.buttonSyncNow.isEnabled = !state.busy
+        binding.buttonSignOut.isEnabled = !state.busy
+        binding.buttonDeleteAccount.isEnabled = !state.busy
+        if (signedIn) {
+            binding.textCloudEmail.text = getString(R.string.cloud_email, state.email.orEmpty())
+            binding.textCloudPlan.text = getString(R.string.cloud_plan, state.plan.orEmpty())
+        }
+        binding.textCloudStatus.text = cloudStatusText(state)
+    }
+
+    private fun cloudStatusText(state: CloudSyncState): String {
+        if (state.busy) return getString(R.string.cloud_syncing)
+        if (!state.signedIn && !state.configured) return getString(R.string.cloud_not_configured)
+        if (!state.message.isNullOrBlank()) return state.message
+        if (state.signedIn) {
+            val syncedAt = state.lastSyncAt ?: return getString(R.string.cloud_never_synced)
+            val formatted = Instant.ofEpochMilli(syncedAt)
+                .atZone(ZoneId.systemDefault())
+                .format(DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm"))
+            return getString(R.string.cloud_last_synced, formatted)
+        }
+        return getString(R.string.cloud_signed_out_hint)
+    }
+
+    private fun confirmDeleteAccount() {
+        MaterialAlertDialogBuilder(requireContext())
+            .setTitle(R.string.cloud_delete_title)
+            .setMessage(R.string.cloud_delete_message)
+            .setNegativeButton(android.R.string.cancel, null)
+            .setPositiveButton(R.string.cloud_delete_keep_local) { _, _ ->
+                viewModel.deleteCloudAccount(deleteLocalWorkHistory = false)
+            }
+            .setNeutralButton(R.string.cloud_delete_and_local) { _, _ ->
+                viewModel.deleteCloudAccount(deleteLocalWorkHistory = true)
+            }
+            .show()
     }
 
     private fun showTimePickerDialog(

@@ -10,7 +10,8 @@ import java.util.UUID
 class WorkDayRepository(
     private val database: AppDatabase,
     private val nowMillis: () -> Long = { System.currentTimeMillis() },
-    private val newSyncId: () -> String = { UUID.randomUUID().toString() }
+    private val newSyncId: () -> String = { UUID.randomUUID().toString() },
+    private val onLocalChange: suspend () -> Unit = {}
 ) {
 
     fun observeWorkDaysWithBreaks(): Flow<List<WorkDayWithBreaks>> {
@@ -27,7 +28,7 @@ class WorkDayRepository(
         secondBreakMinutes: Int
     ): Boolean {
         val now = nowMillis()
-        return database.withTransaction {
+        val saved = database.withTransaction {
             if (database.workDayDao().hasWorkDayForDate(date)) {
                 false
             } else {
@@ -62,18 +63,22 @@ class WorkDayRepository(
                 true
             }
         }
+        if (saved) onLocalChange()
+        return saved
     }
 
     suspend fun updateWorkDay(workDay: WorkDay) {
         database.workDayDao().updateWorkDay(
             workDay.copy(updatedAt = nowMillis(), dirty = true)
         )
+        onLocalChange()
     }
 
     suspend fun updateBreak(breakEntry: Break) {
         database.breakDao().updateBreak(
             breakEntry.copy(updatedAt = nowMillis(), dirty = true)
         )
+        onLocalChange()
     }
 
     suspend fun deleteWorkDay(workDayId: Long) {
@@ -82,17 +87,21 @@ class WorkDayRepository(
             database.workDayDao().softDeleteWorkDay(workDayId, deletedAt = now, updatedAt = now)
             database.breakDao().softDeleteBreaksForWorkDay(workDayId, deletedAt = now, updatedAt = now)
         }
+        onLocalChange()
     }
 
     suspend fun restoreWorkDay(entry: WorkDayWithBreaks) {
         val now = nowMillis()
-        database.withTransaction {
+        val restored = database.withTransaction {
             if (database.workDayDao().hasWorkDayForDate(entry.workDay.date)) {
-                return@withTransaction
+                false
+            } else {
+                database.workDayDao().restoreWorkDay(entry.workDay.id, now)
+                database.breakDao().restoreBreaksForWorkDay(entry.workDay.id, now)
+                true
             }
-            database.workDayDao().restoreWorkDay(entry.workDay.id, now)
-            database.breakDao().restoreBreaksForWorkDay(entry.workDay.id, now)
         }
+        if (restored) onLocalChange()
     }
 
     private fun WorkDayWithBreaks.withoutDeletedBreaks(): WorkDayWithBreaks {

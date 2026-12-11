@@ -193,6 +193,30 @@ class WorkDayRepositoryTest {
         assertEquals(444L, stats.totalWeekMinutes)
     }
 
+    @Test
+    fun writesNotifyTheSyncHook() = runBlocking {
+        var notifications = 0
+        val notifying = WorkDayRepository(database, nowMillis = { now }, newSyncId = { "sync-${nextSyncId++}" }) {
+            notifications++
+        }
+
+        assertTrue(
+            notifying.saveWorkDay(date, LocalTime.of(9, 0), LocalTime.of(17, 0), 18, 36)
+        )
+        assertFalse(
+            notifying.saveWorkDay(date, LocalTime.of(9, 0), LocalTime.of(17, 0), 18, 36)
+        )
+        val saved = database.workDayDao().getWorkDayById(1)!!
+        notifying.updateWorkDay(saved)
+        notifying.deleteWorkDay(saved.id)
+        notifying.restoreWorkDay(
+            WorkDayWithBreaks(saved, emptyList())
+        )
+        notifying.restoreWorkDay(WorkDayWithBreaks(saved, emptyList()))
+
+        assertEquals(4, notifications)
+    }
+
     private suspend fun saveDefaultDay(): Boolean {
         return repository.saveWorkDay(
             date,

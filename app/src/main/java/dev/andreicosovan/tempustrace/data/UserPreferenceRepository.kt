@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.datastore.core.DataStore
 import androidx.datastore.preferences.core.*
 import androidx.datastore.preferences.preferencesDataStore
+import dev.andreicosovan.tempustrace.sync.SyncStateStore
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.catch
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import java.io.IOException
 
@@ -17,9 +19,16 @@ private val Context.dataStore: DataStore<Preferences> by preferencesDataStore(na
  */
 class UserPreferencesRepository(
     private val dataStore: DataStore<Preferences>,
-    private val nowMillis: () -> Long = { System.currentTimeMillis() }
+    private val nowMillis: () -> Long = { System.currentTimeMillis() },
+    private val syncStateStore: SyncStateStore? = null,
+    private val onLocalChange: suspend () -> Unit = {}
 ) {
-    constructor(context: Context) : this(context.dataStore)
+    constructor(
+        context: Context,
+        syncStateStore: SyncStateStore? = null,
+        onLocalChange: suspend () -> Unit = {},
+        nowMillis: () -> Long = { System.currentTimeMillis() }
+    ) : this(context.dataStore, nowMillis, syncStateStore, onLocalChange)
 
     // Define your preference keys
     companion object {
@@ -74,11 +83,41 @@ class UserPreferencesRepository(
         }
     }
 
+    suspend fun current(): UserPreferences = userPreferencesFlow.first()
+
+    /**
+     * Applies a remote settings snapshot when it is strictly newer.
+     * Does not mark settings dirty and does not schedule another sync.
+     */
+    suspend fun applyRemoteSettingsIfNewer(
+        defaultWorkStartTime: String,
+        defaultWorkEndTime: String,
+        defaultFirstBreakDuration: Int,
+        defaultSecondBreakDuration: Int,
+        updatedAt: Long
+    ): Boolean {
+        var applied = false
+        dataStore.edit { preferences ->
+            val localUpdatedAt = preferences[SETTINGS_UPDATED_AT] ?: 0L
+            if (updatedAt > localUpdatedAt) {
+                preferences[DEFAULT_WORK_START_TIME] = defaultWorkStartTime
+                preferences[DEFAULT_WORK_END_TIME] = defaultWorkEndTime
+                preferences[DEFAULT_FIRST_BREAK_DURATION] = defaultFirstBreakDuration
+                preferences[DEFAULT_SECOND_BREAK_DURATION] = defaultSecondBreakDuration
+                preferences[SETTINGS_UPDATED_AT] = updatedAt
+                applied = true
+            }
+        }
+        return applied
+    }
+
     private suspend fun editSettings(block: (MutablePreferences) -> Unit) {
         dataStore.edit { preferences ->
             block(preferences)
             preferences[SETTINGS_UPDATED_AT] = nowMillis()
         }
+        syncStateStore?.setSettingsDirty(true)
+        onLocalChange()
     }
 }
 

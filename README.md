@@ -27,6 +27,11 @@ TempusTrace is a modern Android time tracking application designed to help you m
 - **Flexible Break Durations**: Configure break lengths to match your schedule
 - **Persistent Settings**: All preferences saved locally using DataStore
 
+### Optional cloud sync
+- **Works offline without an account.** Tracking, the dashboard, and settings never require a sign-in.
+- **Google sign-in** from the Account tab, when a build is configured with an API host and a Google web client id.
+- **Delta sync** of workdays, breaks, and default shift settings. Sign-out and account deletion keep on-device history unless you explicitly delete it too.
+
 ### Modern UI
 - **Material Design 3**: Clean, modern interface following latest design guidelines
 - **Dark/Light Theme Support**: Adapts to system theme preferences
@@ -72,6 +77,7 @@ TempusTrace follows modern Android development best practices:
 - **Room Database**: Local SQLite database with type converters
 - **Entities**: WorkDay and Break with proper relationships
 - **DataStore Preferences**: User settings storage
+- **Encrypted session storage**: Android Keystore AES-GCM for cloud tokens (not the settings DataStore)
 
 ### Dependency Injection
 - **Hilt**: Dagger-based dependency injection
@@ -105,12 +111,24 @@ chmod +x gradlew
 ./gradlew installDebug
 ```
 
+### Cloud sync configuration
+
+Cloud sync stays disabled until both values are set, and a build with neither value is still a complete offline app. Put them in `local.properties` (this file is gitignored):
+
+```properties
+API_BASE_URL=https://your-tempustrace-api.example
+GOOGLE_WEB_CLIENT_ID=your-web-client-id.apps.googleusercontent.com
+```
+
+A Gradle project property (`-PAPI_BASE_URL=...` or `gradle.properties`) and the matching environment variable override `local.properties`. `GOOGLE_WEB_CLIENT_ID` is the OAuth **web** client id used by Credential Manager to request a Google ID token for `POST /auth/google`. Rebuild after changing either value.
+
 ### Project Structure
 ```
 app/
 ├── src/main/java/dev/andreicosovan/tempustrace/
 │   ├── data/              # Database entities, DAOs, and repositories
 │   ├── di/                # Dependency injection modules
+│   ├── sync/              # Optional cloud sync, auth, and WorkManager
 │   ├── ui/
 │   │   ├── account/       # Settings and preferences
 │   │   ├── dashboard/     # Statistics and analytics

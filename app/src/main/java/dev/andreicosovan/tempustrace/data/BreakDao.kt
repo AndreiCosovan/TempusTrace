@@ -16,6 +16,21 @@ interface BreakDao {
     @Update
     suspend fun updateBreak(breakEntity: Break)
 
+    @Query("SELECT * FROM breaks WHERE syncId = :syncId LIMIT 1")
+    suspend fun getBreakBySyncId(syncId: String): Break?
+
+    @Query("SELECT * FROM breaks WHERE dirty = 1 ORDER BY updatedAt ASC, id ASC")
+    suspend fun getDirtyBreaks(): List<Break>
+
+    @Query(
+        """
+        UPDATE breaks
+        SET dirty = 0
+        WHERE syncId = :syncId AND updatedAt = :updatedAt
+        """
+    )
+    suspend fun markBreakCleanIfUnchanged(syncId: String, updatedAt: Long): Int
+
     @Query(
         """
         SELECT * FROM breaks

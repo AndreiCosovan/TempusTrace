@@ -4,6 +4,8 @@ import android.content.Context
 import dev.andreicosovan.tempustrace.data.AppDatabase
 import dev.andreicosovan.tempustrace.data.UserPreferencesRepository
 import dev.andreicosovan.tempustrace.data.WorkDayRepository
+import dev.andreicosovan.tempustrace.sync.SyncScheduler
+import dev.andreicosovan.tempustrace.sync.SyncStateStore
 import dagger.Module
 import dagger.Provides
 import dagger.hilt.InstallIn
@@ -23,13 +25,27 @@ object AppModule {
 
     @Singleton
     @Provides
-    fun provideUserPreferencesRepository(@ApplicationContext context: Context): UserPreferencesRepository {
-        return UserPreferencesRepository(context)
+    fun provideUserPreferencesRepository(
+        @ApplicationContext context: Context,
+        syncStateStore: SyncStateStore,
+        syncScheduler: SyncScheduler
+    ): UserPreferencesRepository {
+        return UserPreferencesRepository(
+            context = context,
+            syncStateStore = syncStateStore,
+            onLocalChange = syncScheduler::onLocalDataChanged
+        )
     }
 
     @Singleton
     @Provides
-    fun provideWorkDayRepository(database: AppDatabase): WorkDayRepository {
-        return WorkDayRepository(database)
+    fun provideWorkDayRepository(
+        database: AppDatabase,
+        syncScheduler: SyncScheduler
+    ): WorkDayRepository {
+        return WorkDayRepository(
+            database = database,
+            onLocalChange = syncScheduler::onLocalDataChanged
+        )
     }
 }
