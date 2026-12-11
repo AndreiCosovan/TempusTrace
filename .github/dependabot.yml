@@ -1,0 +1,46 @@
+version: 2
+updates:
+  - package-ecosystem: gradle
+    directory: "/"
+    schedule:
+      interval: weekly
+    open-pull-requests-limit: 5
+    groups:
+      # KSP releases are keyed to a Kotlin version (2.2.10 with 2.2.10-2.0.2).
+      kotlin-ksp:
+        patterns:
+          - "org.jetbrains.kotlin*"
+          - "com.google.devtools.ksp*"
+      # AGP releases declare a minimum Gradle wrapper version.
+      android-gradle-plugin:
+        patterns:
+          - "com.android.application*"
+          - "com.android.tools*"
+          - "gradle"
+          - "gradle-wrapper"
+          - "gradle/gradle-wrapper"
+      # Dagger Hilt artifacts and the Hilt Gradle plugin share one version.
+      # androidx.hilt uses a separate version line and stays with AndroidX.
+      hilt:
+        patterns:
+          - "com.google.dagger*"
+      # Minor and patch library bumps share one PR. Majors stay ungrouped.
+      androidx-and-libraries:
+        patterns:
+          - "androidx*"
+          - "com.google.android.material*"
+          - "junit*"
+          - "com.squareup*"
+          - "org.robolectric*"
+        update-types:
+          - "minor"
+          - "patch"
+
+  - package-ecosystem: github-actions
+    directory: "/"
+    schedule:
+      interval: weekly
+    groups:
+      github-actions:
+        patterns:
+          - "*"
