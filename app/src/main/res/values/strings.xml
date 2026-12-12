@@ -15,4 +15,24 @@
     <string name="worked_from">Worked from</string>
     <string name="version_template">Version %1$s</string>
     <string name="version_placeholder">Version</string>
+    <string name="cloud_sync_title">Cloud sync</string>
+    <string name="cloud_sync_subtitle">Optional. TempusTrace stays fully usable offline without an account.</string>
+    <string name="cloud_sign_in">Sign in with Google</string>
+    <string name="cloud_sync_now">Sync now</string>
+    <string name="cloud_sign_out">Sign out</string>
+    <string name="cloud_delete_account">Delete cloud account</string>
+    <string name="cloud_not_configured">Cloud sync is not configured yet. Add API_BASE_URL and GOOGLE_WEB_CLIENT_ID to local.properties, then rebuild the app.</string>
+    <string name="cloud_signed_out_hint">Sign in to back up workdays, breaks, and default shift settings. Everything you track stays on this device either way.</string>
+    <string name="cloud_email">Signed in as %1$s</string>
+    <string name="cloud_plan">Plan: %1$s</string>
+    <string name="cloud_last_synced">Last synced %1$s</string>
+    <string name="cloud_never_synced">Not synced yet</string>
+    <string name="cloud_syncing">Syncing…</string>
+    <string name="cloud_delete_title">Delete cloud account?</string>
+    <string name="cloud_delete_message">This permanently deletes your TempusTrace account and every workday stored on the server. You can keep the work history already saved on this device.</string>
+    <string name="cloud_delete_keep_local">Delete cloud data only</string>
+    <string name="cloud_delete_and_local">Delete cloud and device history</string>
+    <string name="cloud_signed_out">Signed out. Work history on this device was kept.</string>
+    <string name="cloud_account_deleted">Cloud account deleted. Work history on this device was kept.</string>
+    <string name="cloud_account_deleted_local">Cloud account deleted, and work history was removed from this device.</string>
 </resources>
