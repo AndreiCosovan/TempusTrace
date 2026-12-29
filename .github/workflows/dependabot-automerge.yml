@@ -1,0 +1,125 @@
+name: Dependabot auto-merge
+
+# pull_request_target is required: Dependabot pull_request workflows get a
+# read-only GITHUB_TOKEN, so they cannot enable auto-merge or add labels.
+# This workflow never checks out pull request code.
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened]
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions:
+  contents: write
+  pull-requests: write
+  issues: write
+  actions: write
+
+jobs:
+  enable-automerge-or-label:
+    name: Enable auto-merge or label ai-ready
+    if: github.event_name == 'pull_request_target' && github.event.pull_request.user.login == 'dependabot[bot]'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Fetch Dependabot metadata
+        id: meta
+        uses: dependabot/fetch-metadata@v3
+        with:
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+
+      - name: Ensure ai-ready label exists
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh label create ai-ready --force --description "AI agent will pick up this issue or pull request" --color 5319E7
+
+      - name: Enable auto-merge for patch and minor updates
+        if: steps.meta.outputs.update-type == 'version-update:semver-patch' || steps.meta.outputs.update-type == 'version-update:semver-minor'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr merge --auto --squash "$PR_URL"
+
+      - name: Label semver-major updates for the AI routine
+        if: steps.meta.outputs.update-type == 'version-update:semver-major'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ github.event.pull_request.html_url }}
+        run: gh pr edit "$PR_URL" --add-label ai-ready
+
+  on-ci-completed:
+    name: Label failed Dependabot CI or dispatch master CI
+    if: github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Resolve Dependabot pull request
+        id: pr
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+        run: |
+          set -euo pipefail
+          pr_json="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/pulls" --jq '[.[] | select(.user.login == "dependabot[bot]")][0] // empty')"
+          if [ -z "${pr_json}" ]; then
+            echo "No Dependabot pull request for ${HEAD_SHA}."
+            echo "found=false" >> "${GITHUB_OUTPUT}"
+            exit 0
+          fi
+          {
+            echo "found=true"
+            echo "number=$(printf '%s' "${pr_json}" | jq -r .number)"
+            echo "url=$(printf '%s' "${pr_json}" | jq -r .html_url)"
+            echo "merged=$(printf '%s' "${pr_json}" | jq -r .merged)"
+            echo "state=$(printf '%s' "${pr_json}" | jq -r .state)"
+          } >> "${GITHUB_OUTPUT}"
+
+      - name: Ensure ai-ready label exists
+        if: steps.pr.outputs.found == 'true' && github.event.workflow_run.conclusion != 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: gh label create ai-ready --force --description "AI agent will pick up this issue or pull request" --color 5319E7
+
+      - name: Label Dependabot PR when CI fails
+        if: steps.pr.outputs.found == 'true' && github.event.workflow_run.conclusion != 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_URL: ${{ steps.pr.outputs.url }}
+        run: gh pr edit "$PR_URL" --add-label ai-ready
+
+      # Auto-merge uses GITHUB_TOKEN, so the resulting master push does not
+      # start CI. After a successful Dependabot merge, dispatch CI on master.
+      - name: Dispatch master CI after Dependabot auto-merge
+        if: steps.pr.outputs.found == 'true' && github.event.workflow_run.conclusion == 'success'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          PR_NUMBER: ${{ steps.pr.outputs.number }}
+        run: |
+          set -euo pipefail
+          idle_without_automerge=0
+          for _ in $(seq 1 40); do
+            merged="$(gh pr view "${PR_NUMBER}" --json merged --jq .merged)"
+            state="$(gh pr view "${PR_NUMBER}" --json state --jq .state)"
+            auto="$(gh pr view "${PR_NUMBER}" --json autoMergeRequest --jq .autoMergeRequest)"
+            if [ "${merged}" = "true" ]; then
+              gh workflow run ci.yml --ref master
+              echo "Dispatched CI on master after merging Dependabot PR #${PR_NUMBER}."
+              exit 0
+            fi
+            if [ "${state}" = "CLOSED" ]; then
+              echo "Dependabot PR #${PR_NUMBER} closed without merging."
+              exit 0
+            fi
+            if [ "${auto}" = "null" ]; then
+              idle_without_automerge=$((idle_without_automerge + 1))
+              # Majors stay open on purpose. Allow a short race if auto-merge
+              # was enabled on the same CI completion.
+              if [ "${idle_without_automerge}" -ge 4 ]; then
+                echo "Dependabot PR #${PR_NUMBER} is open without auto-merge; master CI was not dispatched."
+                exit 0
+              fi
+            else
+              idle_without_automerge=0
+            fi
+            sleep 15
+          done
+          echo "Dependabot PR #${PR_NUMBER} is still open after CI; master CI was not dispatched."

@@ -1,0 +1,61 @@
+name: PR debug APK comment
+
+# workflow_run has a write token even when CI ran for Dependabot or a fork,
+# where the pull_request GITHUB_TOKEN is read-only.
+on:
+  workflow_run:
+    workflows: ["CI"]
+    types: [completed]
+
+permissions:
+  actions: read
+  contents: read
+  pull-requests: write
+
+jobs:
+  comment:
+    name: Comment debug APK link
+    if: github.event.workflow_run.event == 'pull_request'
+    runs-on: ubuntu-latest
+    steps:
+      - name: Post or update the debug APK comment
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          RUN_ID: ${{ github.event.workflow_run.id }}
+          HEAD_SHA: ${{ github.event.workflow_run.head_sha }}
+          CONCLUSION: ${{ github.event.workflow_run.conclusion }}
+          RUN_URL: ${{ github.event.workflow_run.html_url }}
+        run: |
+          set -euo pipefail
+          pr_number="$(gh api "repos/${GITHUB_REPOSITORY}/commits/${HEAD_SHA}/pulls" --jq '.[0].number // empty')"
+          if [ -z "${pr_number}" ]; then
+            echo "No pull request found for ${HEAD_SHA}."
+            exit 0
+          fi
+
+          artifact_name="TempusTrace-debug-pr${pr_number}"
+          artifacts_json="$(gh api "repos/${GITHUB_REPOSITORY}/actions/runs/${RUN_ID}/artifacts")"
+          artifact_url="$(printf '%s' "${artifacts_json}" | jq -r --arg name "${artifact_name}" '.artifacts[] | select(.name == $name) | .archive_download_url' | head -n 1)"
+          artifact_line="Artifact \`${artifact_name}\` was not uploaded for this run."
+          if [ -n "${artifact_url}" ]; then
+            artifact_line="Artifact: [\`${artifact_name}\`](${artifact_url}) (retention 14 days)."
+          fi
+
+          marker="<!-- tempustrace-debug-apk -->"
+          body="$(cat <<EOF
+          ${marker}
+          Debug APK for this pull request.
+
+          - CI run: ${RUN_URL} (${CONCLUSION})
+          - ${artifact_line}
+
+          Download the artifact from the workflow run if the archive link asks you to sign in.
+          EOF
+          )"
+
+          existing_id="$(gh api "repos/${GITHUB_REPOSITORY}/issues/${pr_number}/comments" --paginate --jq "[.[] | select(.body | contains(\"${marker}\"))][0].id // empty")"
+          if [ -n "${existing_id}" ]; then
+            gh api --method PATCH "repos/${GITHUB_REPOSITORY}/issues/comments/${existing_id}" -f body="${body}"
+          else
+            gh api --method POST "repos/${GITHUB_REPOSITORY}/issues/${pr_number}/comments" -f body="${body}"
+          fi

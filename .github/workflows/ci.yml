@@ -6,6 +6,10 @@ on:
   pull_request:
     branches: [master]
   workflow_dispatch:
+  # Safety net if a GITHUB_TOKEN auto-merge skipped the master push trigger
+  # and the follow-up workflow_dispatch did not run.
+  schedule:
+    - cron: "0 5 * * *"
 
 permissions:
   contents: read
@@ -13,6 +17,11 @@ permissions:
 concurrency:
   group: ${{ github.workflow }}-${{ github.ref }}
   cancel-in-progress: true
+
+env:
+  # Public client values so PR/master debug APKs can sign in and sync.
+  API_BASE_URL: https://78-18-45-23.sslip.io
+  GOOGLE_WEB_CLIENT_ID: 644857829937-n00vpm41cbdf2teqdn7q51m7onnm5l7a.apps.googleusercontent.com
 
 jobs:
   test:
@@ -35,5 +44,28 @@ jobs:
       - name: Ensure Gradle wrapper is executable
         run: chmod +x gradlew
 
+      # Dependabot PRs receive Dependabot secrets, not Actions secrets, and
+      # fork PRs get no secrets. Missing DEBUG_KEYSTORE_BASE64 falls back to
+      # the default generated debug key; the rest of the job still runs.
+      - name: Install owner debug keystore when available
+        env:
+          DEBUG_KEYSTORE_BASE64: ${{ secrets.DEBUG_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "${DEBUG_KEYSTORE_BASE64}" ]; then
+            echo "DEBUG_KEYSTORE_BASE64 is not set; using the default generated debug key."
+            exit 0
+          fi
+          mkdir -p "${HOME}/.android"
+          printf '%s' "${DEBUG_KEYSTORE_BASE64}" | base64 --decode > "${HOME}/.android/debug.keystore"
+          chmod 600 "${HOME}/.android/debug.keystore"
+
       - name: Unit tests and debug assemble
         run: ./gradlew testDebugUnitTest assembleDebug
+
+      - name: Upload debug APK
+        uses: actions/upload-artifact@v7
+        with:
+          name: ${{ github.event.pull_request.number && format('TempusTrace-debug-pr{0}', github.event.pull_request.number) || 'TempusTrace-debug-master' }}
+          path: app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
