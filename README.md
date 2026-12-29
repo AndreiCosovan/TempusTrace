@@ -209,6 +209,16 @@ We welcome contributions! Here's how you can help:
 - [ ] Widget support
 - [ ] Advanced analytics
 
+## Automation
+
+Dependency updates, merge policy, and debug APKs are handled in GitHub Actions.
+
+- **Dependabot daily.** Gradle and GitHub Actions updates run every weekday at 04:00 Europe/Berlin. Related libraries stay grouped so routine bumps do not open a pile of pull requests. Semver-major updates are proposed for evaluation, except KSP majors, which stay ignored because KSP has to match the Kotlin compiler line.
+- **Auto-merge.** Patch and minor Dependabot pull requests are squash-merged automatically after the required CI check passes. That needs the repository setting **Allow auto-merge** and a ruleset that requires `Unit tests and debug assemble`.
+- **`ai-ready`.** Semver-major Dependabot pull requests, and any Dependabot pull request whose CI run fails, get the `ai-ready` label. An AI agent will pick up issues and pull requests with this label.
+- **Master CI after auto-merge.** Merges performed with `GITHUB_TOKEN` do not trigger `push` workflows. After a Dependabot auto-merge, the auto-merge workflow dispatches CI on `master`. CI also runs on a daily schedule as a safety net. The required check name stays `Unit tests and debug assemble`.
+- **Debug APK artifacts.** Every pull request and every `master` CI run uploads a debug APK (`TempusTrace-debug-pr<N>` or `TempusTrace-debug-master`) for 14 days. When the `DEBUG_KEYSTORE_BASE64` Actions secret is present, the APK is signed with that debug keystore; otherwise the default generated debug key is used. Pull requests get one comment linking to the workflow run and artifact.
+
 ## 📝 License
 
 This project is licensed under the MIT License - see the [LICENSE](LICENSE) file for details.

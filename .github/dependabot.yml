@@ -3,34 +3,29 @@ updates:
   - package-ecosystem: gradle
     directory: "/"
     schedule:
-      interval: weekly
-    open-pull-requests-limit: 5
-    # AGP, the Gradle wrapper, Kotlin/KSP, and Hilt have to move together.
-    # A semver-major of any one of them fails on its own: AGP 9 ships built-in
-    # Kotlin and rejects org.jetbrains.kotlin.android, the wrapper has to meet
-    # AGP's floor, KSP has a minimum Kotlin and Gradle, and Hilt 2.61 requires
-    # AGP 9. Ignore those majors so Dependabot does not open a broken standalone
-    # PR. Minor and patch updates still open, and stay grouped below.
+      interval: daily
+      time: "04:00"
+      timezone: Europe/Berlin
+    open-pull-requests-limit: 10
+    # Semver-majors are proposed so the AI routine can evaluate them, except
+    # where a lone major cannot produce a working tree.
+    #
+    # KSP tracks a Kotlin compiler line. A KSP major without the matching
+    # Kotlin (and often AGP/Gradle) bump fails to compile, and Dependabot
+    # cannot land that pairing unless both packages move in one grouped PR.
+    # Kotlin majors are still opened and labeled ai-ready so the routine can
+    # bump KSP in the same change. KSP minor/patch updates stay enabled.
+    #
+    # AGP, the Gradle wrapper, Kotlin, and Hilt majors used to be ignored
+    # because those tools have to move together. They are proposed now:
+    # AGP and the wrapper stay grouped (including majors) because AGP
+    # declares a minimum wrapper version, and a failed CI run labels the
+    # PR ai-ready for coordinated follow-up.
     ignore:
-      - dependency-name: "com.android.application*"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "com.android.tools*"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "gradle"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "gradle-wrapper"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "gradle/gradle-wrapper"
-        update-types: ["version-update:semver-major"]
-      - dependency-name: "org.jetbrains.kotlin*"
-        update-types: ["version-update:semver-major"]
       - dependency-name: "com.google.devtools.ksp*"
         update-types: ["version-update:semver-major"]
-      - dependency-name: "com.google.dagger*"
-        update-types: ["version-update:semver-major"]
     groups:
-      # KSP releases are no longer keyed to an exact Kotlin version, but they
-      # still share a minimum Kotlin and Gradle and should land together.
+      # Minor/patch Kotlin and KSP stay together. KSP majors are ignored above.
       kotlin-ksp:
         patterns:
           - "org.jetbrains.kotlin*"
@@ -38,7 +33,7 @@ updates:
         update-types:
           - "minor"
           - "patch"
-      # AGP releases declare a minimum Gradle wrapper version.
+      # AGP releases declare a minimum Gradle wrapper version, including majors.
       android-gradle-plugin:
         patterns:
           - "com.android.application*"
@@ -46,9 +41,6 @@ updates:
           - "gradle"
           - "gradle-wrapper"
           - "gradle/gradle-wrapper"
-        update-types:
-          - "minor"
-          - "patch"
       # Dagger Hilt artifacts and the Hilt Gradle plugin share one version.
       # androidx.hilt uses a separate version line and stays with AndroidX.
       hilt:
@@ -72,7 +64,9 @@ updates:
   - package-ecosystem: github-actions
     directory: "/"
     schedule:
-      interval: weekly
+      interval: daily
+      time: "04:00"
+      timezone: Europe/Berlin
     groups:
       github-actions:
         patterns:
