@@ -55,7 +55,7 @@ fun String.toJavaStringLiteral(): String = buildString {
 
 android {
     namespace = "dev.andreicosovan.tempustrace"
-    compileSdk = 36
+    compileSdk = 37
 
     defaultConfig {
         applicationId = "dev.andreicosovan.tempustrace"
@@ -104,7 +104,7 @@ android {
         unitTests.isIncludeAndroidResources = true
         unitTests.isReturnDefaultValues = true
     }
-    buildToolsVersion = "36.0.0"
+    buildToolsVersion = "37.0.0"
 }
 
 dependencies {
