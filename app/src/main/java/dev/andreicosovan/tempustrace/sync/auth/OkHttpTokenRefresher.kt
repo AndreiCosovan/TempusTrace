@@ -37,7 +37,7 @@ class OkHttpTokenRefresher(
                     return null
                 }
                 if (!response.isSuccessful) return null
-                val raw = response.body?.string().orEmpty()
+                val raw = response.body.string()
                 val parsed = json.decodeFromString<AuthResponse>(raw)
                 sessionStore.save(parsed)
                 parsed.accessToken

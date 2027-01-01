@@ -18,12 +18,13 @@ import dev.andreicosovan.tempustrace.sync.auth.GoogleIdTokenProvider
 import dev.andreicosovan.tempustrace.sync.auth.TokenAuthenticator
 import dev.andreicosovan.tempustrace.sync.auth.TokenRefresher
 import kotlinx.coroutines.runBlocking
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Protocol
 import okhttp3.Request
 import okhttp3.Response
 import okhttp3.ResponseBody.Companion.toResponseBody
-import okhttp3.mockwebserver.MockWebServer
 import org.junit.Before
 import org.junit.After
 import org.junit.Assert.assertEquals
@@ -82,7 +83,7 @@ class AuthRepositoryTest {
     @After
     fun tearDown() {
         database.close()
-        server.shutdown()
+        server.close()
     }
 
     @Test
@@ -95,8 +96,8 @@ class AuthRepositoryTest {
         assertEquals(1, google.calls)
         assertEquals(1, triggers.signedIn)
         val request = server.takeRequest()
-        assertEquals("/auth/google", request.path)
-        val body = SyncJson.instance.decodeFromString<GoogleAuthRequest>(request.body.readUtf8())
+        assertEquals("/auth/google", request.target)
+        val body = SyncJson.instance.decodeFromString<GoogleAuthRequest>(request.body!!.utf8())
         assertEquals("google-id-token", body.idToken)
         assertEquals(session.peekDeviceId(), body.deviceId)
         assertEquals("person@example.com", session.currentSession()?.email)
@@ -131,16 +132,16 @@ class AuthRepositoryTest {
         val deviceId = session.peekDeviceId()
         syncState.setCursor(42)
         database.workDayDao().insertWorkDay(sampleDay())
-        server.enqueue(okhttp3.mockwebserver.MockResponse().setResponseCode(204))
+        server.enqueue(MockResponse.Builder().code(204).build())
 
         val result = repository.signOut()
 
         assertTrue(result is AuthResult.Success)
         val request = server.takeRequest()
         assertEquals("POST", request.method)
-        assertEquals("/auth/logout", request.path)
-        assertNull(request.getHeader("Authorization"))
-        val body = SyncJson.instance.decodeFromString<LogoutRequest>(request.body.readUtf8())
+        assertEquals("/auth/logout", request.target)
+        assertNull(request.headers["Authorization"])
+        val body = SyncJson.instance.decodeFromString<LogoutRequest>(request.body!!.utf8())
         assertEquals("refresh-token", body.refreshToken)
         assertFalse(session.isSignedIn())
         assertEquals(deviceId, session.peekDeviceId())
@@ -154,15 +155,15 @@ class AuthRepositoryTest {
         session.save(sampleAuthResponse(accessToken = "live-access"))
         syncState.setCursor(7)
         val id = database.workDayDao().insertWorkDay(sampleDay())
-        server.enqueue(okhttp3.mockwebserver.MockResponse().setResponseCode(204))
+        server.enqueue(MockResponse.Builder().code(204).build())
 
         val result = repository.deleteAccount(deleteLocalWorkHistory = false)
 
         assertTrue(result is AuthResult.Success)
         val request = server.takeRequest()
         assertEquals("DELETE", request.method)
-        assertEquals("/account", request.path)
-        assertEquals("Bearer live-access", request.getHeader("Authorization"))
+        assertEquals("/account", request.target)
+        assertEquals("Bearer live-access", request.headers["Authorization"])
         assertFalse(session.isSignedIn())
         assertEquals(0L, syncState.cursor())
         assertEquals(id, database.workDayDao().getWorkDayById(id)?.id)
@@ -173,7 +174,7 @@ class AuthRepositoryTest {
     fun deleteAccountCanAlsoRemoveLocalHistory() = runBlocking {
         session.save(sampleAuthResponse())
         database.workDayDao().insertWorkDay(sampleDay())
-        server.enqueue(okhttp3.mockwebserver.MockResponse().setResponseCode(204))
+        server.enqueue(MockResponse.Builder().code(204).build())
 
         val result = repository.deleteAccount(deleteLocalWorkHistory = true)
 
@@ -204,7 +205,7 @@ class TokenRefreshTest {
 
     @After
     fun tearDown() {
-        server.shutdown()
+        server.close()
     }
 
     @Test
@@ -227,15 +228,15 @@ class TokenRefreshTest {
         val original = server.takeRequest()
         val refresh = server.takeRequest()
         val retry = server.takeRequest()
-        assertEquals("/sync?since=0&limit=100", original.path)
-        assertEquals("Bearer old-access", original.getHeader("Authorization"))
-        assertEquals("/auth/refresh", refresh.path)
+        assertEquals("/sync?since=0&limit=100", original.target)
+        assertEquals("Bearer old-access", original.headers["Authorization"])
+        assertEquals("/auth/refresh", refresh.target)
         assertEquals("POST", refresh.method)
-        assertNull(refresh.getHeader("Authorization"))
-        val refreshBody = SyncJson.instance.decodeFromString<RefreshRequest>(refresh.body.readUtf8())
+        assertNull(refresh.headers["Authorization"])
+        val refreshBody = SyncJson.instance.decodeFromString<RefreshRequest>(refresh.body!!.utf8())
         assertEquals("old-refresh", refreshBody.refreshToken)
         assertEquals(deviceId, refreshBody.deviceId)
-        assertEquals("Bearer new-access", retry.getHeader("Authorization"))
+        assertEquals("Bearer new-access", retry.headers["Authorization"])
         assertEquals("new-access", session.peekAccessToken())
         assertEquals("new-refresh", session.peekRefreshToken())
     }

@@ -19,10 +19,10 @@ import dev.andreicosovan.tempustrace.sync.api.SyncPushRequest
 import dev.andreicosovan.tempustrace.sync.api.WorkDayPayload
 import kotlinx.coroutines.runBlocking
 import kotlinx.serialization.json.decodeFromJsonElement
-import okhttp3.mockwebserver.Dispatcher
-import okhttp3.mockwebserver.MockResponse
-import okhttp3.mockwebserver.MockWebServer
-import okhttp3.mockwebserver.RecordedRequest
+import mockwebserver3.Dispatcher
+import mockwebserver3.MockResponse
+import mockwebserver3.MockWebServer
+import mockwebserver3.RecordedRequest
 import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -86,7 +86,7 @@ class SyncRepositoryTest {
     @After
     fun tearDown() {
         database.close()
-        server.shutdown()
+        server.close()
     }
 
     @Test
@@ -275,7 +275,7 @@ class SyncRepositoryTest {
         insertDay(syncId = "existing-tombstone", updatedAt = remoteMillis - 10, dirty = false)
         script(
             onGet = { request ->
-                val since = request.requestUrl?.queryParameter("since")
+                val since = request.url.queryParameter("since")
                 when (since) {
                     "0" -> jsonResponse(
                         encode(
@@ -332,8 +332,8 @@ class SyncRepositoryTest {
         assertEquals(listOf("0", "10"), server.takeRequest().let { first ->
             val second = server.takeRequest()
             listOf(
-                first.requestUrl?.queryParameter("since"),
-                second.requestUrl?.queryParameter("since")
+                first.url.queryParameter("since"),
+                second.url.queryParameter("since")
             )
         })
         assertEquals(25L, syncState.cursor())
@@ -495,7 +495,7 @@ class SyncRepositoryTest {
         server.dispatcher = object : Dispatcher() {
             override fun dispatch(request: RecordedRequest): MockResponse {
                 return if (request.method == "POST") {
-                    val body = SyncJson.instance.decodeFromString<SyncPushRequest>(request.body.clone().readUtf8())
+                    val body = SyncJson.instance.decodeFromString<SyncPushRequest>(request.body!!.utf8())
                     posts += body
                     onPost(body, postCount.getAndIncrement())
                 } else {
