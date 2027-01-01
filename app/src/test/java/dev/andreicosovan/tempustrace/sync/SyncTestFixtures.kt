@@ -11,9 +11,9 @@ import dev.andreicosovan.tempustrace.sync.auth.AuthInterceptor
 import dev.andreicosovan.tempustrace.sync.auth.AuthSessionStore
 import dev.andreicosovan.tempustrace.sync.auth.OkHttpTokenRefresher
 import dev.andreicosovan.tempustrace.sync.auth.TokenAuthenticator
-import okhttp3.OkHttpClient
+import mockwebserver3.MockResponse
 import okhttp3.MediaType.Companion.toMediaType
-import okhttp3.mockwebserver.MockResponse
+import okhttp3.OkHttpClient
 import retrofit2.Retrofit
 import retrofit2.converter.kotlinx.serialization.asConverterFactory
 
@@ -37,10 +37,11 @@ fun sampleAuthResponse(
 }
 
 fun jsonResponse(body: String, code: Int = 200): MockResponse {
-    return MockResponse()
-        .setResponseCode(code)
-        .setHeader("Content-Type", "application/json")
-        .setBody(body)
+    return MockResponse.Builder()
+        .code(code)
+        .addHeader("Content-Type", "application/json")
+        .body(body)
+        .build()
 }
 
 fun encode(value: Any): String {
