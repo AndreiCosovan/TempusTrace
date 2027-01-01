@@ -84,20 +84,38 @@ class WorkTimeCalculatorTest {
     }
 
     @Test
-    fun balanceSumsCompletedDaysAgainstFixedDailyTarget() {
+    fun balanceSumsCompletedDaysAgainstEachDaysSnapshottedTarget() {
         val wednesday = LocalDate.of(2026, 9, 23)
         val monday = LocalDate.of(2026, 9, 21)
         val stats = WorkTimeCalculator.stats(
             listOf(
-                entry(monday, LocalTime.of(8, 0), LocalTime.of(17, 0), listOf(18, 36)),
-                entry(wednesday, LocalTime.of(9, 0), LocalTime.of(16, 30), emptyList())
+                entry(monday, LocalTime.of(8, 0), LocalTime.of(17, 0), listOf(18, 36), targetMinutes = 480),
+                entry(wednesday, LocalTime.of(9, 0), LocalTime.of(16, 30), emptyList(), targetMinutes = 420)
             ),
             wednesday,
             DayOfWeek.MONDAY
         )
 
         assertEquals(2, stats.totalTrackedDays)
-        assertEquals(486L + 450L - 2 * WorkTimeCalculator.DAILY_TARGET_MINUTES, stats.timeBalanceMinutes)
+        assertEquals((486L - 480L) + (450L - 420L), stats.timeBalanceMinutes)
+    }
+
+    @Test
+    fun changingTheCurrentSettingDoesNotRewritePastBalances() {
+        val wednesday = LocalDate.of(2026, 9, 23)
+        val recorded = entry(
+            wednesday,
+            LocalTime.of(9, 0),
+            LocalTime.of(17, 0),
+            emptyList(),
+            targetMinutes = 480
+        )
+        val before = WorkTimeCalculator.stats(listOf(recorded), wednesday, DayOfWeek.MONDAY)
+        val afterSettingChange = WorkTimeCalculator.stats(listOf(recorded), wednesday, DayOfWeek.MONDAY)
+
+        assertEquals(0L, before.timeBalanceMinutes)
+        assertEquals(before.timeBalanceMinutes, afterSettingChange.timeBalanceMinutes)
+        assertEquals(480, recorded.workDay.targetMinutes)
     }
 
     @Test
@@ -170,9 +188,16 @@ class WorkTimeCalculatorTest {
         date: LocalDate,
         start: LocalTime,
         end: LocalTime,
-        breakMinutes: List<Int>
+        breakMinutes: List<Int>,
+        targetMinutes: Int = WorkTimeCalculator.DAILY_TARGET_MINUTES
     ): WorkDayWithBreaks {
-        val workDay = WorkDay(id = 1, date = date, startTime = start, endTime = end)
+        val workDay = WorkDay(
+            id = 1,
+            date = date,
+            startTime = start,
+            endTime = end,
+            targetMinutes = targetMinutes
+        )
         val breaks = breakMinutes.map { minutes ->
             Break(workDayId = workDay.id, startTime = start, durationMinutes = minutes)
         }

@@ -9,6 +9,7 @@ import androidx.lifecycle.viewModelScope
 import dagger.hilt.android.lifecycle.HiltViewModel
 import dev.andreicosovan.tempustrace.data.UserPreferences
 import dev.andreicosovan.tempustrace.data.UserPreferencesRepository
+import dev.andreicosovan.tempustrace.data.WorkTimeCalculator
 import dev.andreicosovan.tempustrace.sync.CloudSyncConfig
 import dev.andreicosovan.tempustrace.sync.SyncRepository
 import dev.andreicosovan.tempustrace.sync.SyncStateStore
@@ -82,7 +83,8 @@ class AccountViewModel @Inject constructor(
         startTime: String,
         endTime: String,
         firstBreakDuration: Int,
-        secondBreakDuration: Int
+        secondBreakDuration: Int,
+        dailyTargetMinutes: Int
     ) {
         viewModelScope.launch {
             try {
@@ -101,10 +103,18 @@ class AccountViewModel @Inject constructor(
                     return@launch
                 }
 
+                if (dailyTargetMinutes < 1 ||
+                    dailyTargetMinutes > WorkTimeCalculator.MAX_DAILY_TARGET_MINUTES
+                ) {
+                    _saveStatus.value = SaveResult(false, "Daily target must be between 1 and 1440 minutes.")
+                    return@launch
+                }
+
                 userPreferencesRepository.updateWorkStartTime(startTime)
                 userPreferencesRepository.updateWorkEndTime(endTime)
                 userPreferencesRepository.updateFirstBreakDuration(firstBreakDuration)
                 userPreferencesRepository.updateSecondBreakDuration(secondBreakDuration)
+                userPreferencesRepository.updateDailyTargetMinutes(dailyTargetMinutes)
 
                 _saveStatus.value = SaveResult(true, "Settings saved successfully")
             } catch (e: Exception) {

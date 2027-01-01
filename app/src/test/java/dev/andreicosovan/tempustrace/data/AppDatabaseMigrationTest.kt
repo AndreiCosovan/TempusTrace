@@ -58,13 +58,14 @@ class AppDatabaseMigrationTest {
 
         val database = openMigratedDatabase()
         try {
-            assertEquals(2L, database.longQuery("PRAGMA user_version"))
+            assertEquals(3L, database.longQuery("PRAGMA user_version"))
 
             val days = database.workDayDao().getAllWorkDays().first()
             assertEquals(listOf(LocalDate.of(2026, 9, 24), LocalDate.of(2026, 9, 23)), days.map { day -> day.date })
             assertEquals(listOf(2L, 1L), days.map { day -> day.id })
             assertTrue(days.all { day -> day.deletedAt == null && day.dirty && day.updatedAt > 0 })
             assertTrue(days.all { day -> uuidPattern.matches(day.syncId) })
+            assertTrue(days.all { day -> day.targetMinutes == 480 })
             assertEquals(2, days.map { day -> day.syncId }.toSet().size)
 
             val firstBreaks = database.breakDao().getBreaksForWorkDay(1).first()
@@ -103,7 +104,7 @@ class AppDatabaseMigrationTest {
         createVersion1Database(emptyList(), emptyList())
         val database = openMigratedDatabase()
         try {
-            assertEquals(2L, database.longQuery("PRAGMA user_version"))
+            assertEquals(3L, database.longQuery("PRAGMA user_version"))
             assertEquals(0L, database.longQuery("SELECT COUNT(*) FROM work_days"))
             assertEquals(0L, database.longQuery("SELECT COUNT(*) FROM breaks"))
             assertEquals(
@@ -117,6 +118,31 @@ class AppDatabaseMigrationTest {
                 database.longQuery(
                     "SELECT COUNT(*) FROM sqlite_master WHERE type = 'index' AND name = 'index_breaks_syncId'"
                 )
+            )
+        } finally {
+            database.close()
+        }
+    }
+
+    @Test
+    fun migrate2To3_backfillsTargetMinutesWith480() = runBlocking {
+        createVersion2Database(
+            workDays = listOf(
+                v2WorkDay(id = 1, date = "2026-09-23", start = "09:00", end = "17:00", syncId = "day-1"),
+                v2WorkDay(id = 2, date = "2026-09-24", start = "08:00", end = "16:00", syncId = "day-2")
+            )
+        )
+
+        val database = openMigratedDatabase()
+        try {
+            assertEquals(3L, database.longQuery("PRAGMA user_version"))
+            val days = database.workDayDao().getAllWorkDays().first()
+            assertEquals(listOf(2L, 1L), days.map { day -> day.id })
+            assertEquals(listOf("day-2", "day-1"), days.map { day -> day.syncId })
+            assertTrue(days.all { day -> day.targetMinutes == 480 })
+            assertEquals(
+                480L,
+                database.longQuery("SELECT targetMinutes FROM work_days WHERE id = 1")
             )
         } finally {
             database.close()
@@ -163,10 +189,54 @@ class AppDatabaseMigrationTest {
 
     private fun openMigratedDatabase(): AppDatabase {
         return Room.databaseBuilder(context, AppDatabase::class.java, databaseName)
-            .addMigrations(AppDatabase.MIGRATION_1_2)
+            .addMigrations(AppDatabase.MIGRATION_1_2, AppDatabase.MIGRATION_2_3)
             .fallbackToDestructiveMigration(false)
             .allowMainThreadQueries()
             .build()
+    }
+
+    private fun createVersion2Database(workDays: List<String>) {
+        val helper = FrameworkSQLiteOpenHelperFactory().create(
+            SupportSQLiteOpenHelper.Configuration.builder(context)
+                .name(databaseName)
+                .callback(object : SupportSQLiteOpenHelper.Callback(2) {
+                    override fun onConfigure(db: SupportSQLiteDatabase) {
+                        db.setForeignKeyConstraintsEnabled(true)
+                    }
+
+                    override fun onCreate(db: SupportSQLiteDatabase) {
+                        db.execSQL(
+                            "CREATE TABLE IF NOT EXISTS `work_days` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `date` TEXT NOT NULL, `startTime` TEXT NOT NULL, `endTime` TEXT, `syncId` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, `dirty` INTEGER NOT NULL)"
+                        )
+                        db.execSQL(
+                            "CREATE TABLE IF NOT EXISTS `breaks` (`id` INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, `workDayId` INTEGER NOT NULL, `startTime` TEXT NOT NULL, `endTime` TEXT, `durationMinutes` INTEGER, `syncId` TEXT NOT NULL, `updatedAt` INTEGER NOT NULL, `deletedAt` INTEGER, `dirty` INTEGER NOT NULL, FOREIGN KEY(`workDayId`) REFERENCES `work_days`(`id`) ON UPDATE NO ACTION ON DELETE CASCADE )"
+                        )
+                        db.execSQL(
+                            "CREATE UNIQUE INDEX IF NOT EXISTS `index_work_days_syncId` ON `work_days` (`syncId`)"
+                        )
+                        db.execSQL(
+                            "CREATE INDEX IF NOT EXISTS `index_breaks_workDayId` ON `breaks` (`workDayId`)"
+                        )
+                        db.execSQL(
+                            "CREATE UNIQUE INDEX IF NOT EXISTS `index_breaks_syncId` ON `breaks` (`syncId`)"
+                        )
+                    }
+
+                    override fun onUpgrade(db: SupportSQLiteDatabase, oldVersion: Int, newVersion: Int) = Unit
+                })
+                .build()
+        )
+        val db = helper.writableDatabase
+        try {
+            workDays.forEach { db.execSQL(it) }
+        } finally {
+            db.close()
+        }
+        helper.close()
+    }
+
+    private fun v2WorkDay(id: Long, date: String, start: String, end: String, syncId: String): String {
+        return "INSERT INTO work_days (id, date, startTime, endTime, syncId, updatedAt, deletedAt, dirty) VALUES ($id, '$date', '$start', '$end', '$syncId', 1000, NULL, 0)"
     }
 
     private fun v1WorkDay(date: String, start: String, end: String): String {

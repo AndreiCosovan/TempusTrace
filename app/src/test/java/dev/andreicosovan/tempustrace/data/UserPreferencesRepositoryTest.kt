@@ -5,6 +5,7 @@ import android.content.Context
 import androidx.datastore.preferences.core.PreferenceDataStoreFactory
 import androidx.test.core.app.ApplicationProvider
 import dev.andreicosovan.tempustrace.sync.SyncStateStore
+import dev.andreicosovan.tempustrace.data.WorkTimeCalculator
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -55,7 +56,14 @@ class UserPreferencesRepositoryTest {
         assertEquals("08:15", preferences.defaultWorkStartTime)
         assertEquals("16:45", preferences.defaultWorkEndTime)
         assertEquals(20, preferences.defaultFirstBreakDuration)
+        assertEquals(WorkTimeCalculator.DAILY_TARGET_MINUTES, preferences.dailyTargetMinutes)
         assertEquals(4_000L, preferences.settingsUpdatedAt)
+
+        now = 5_000L
+        repository.updateDailyTargetMinutes(420)
+        preferences = repository.userPreferencesFlow.first()
+        assertEquals(420, preferences.dailyTargetMinutes)
+        assertEquals(5_000L, preferences.settingsUpdatedAt)
     }
 
     @Test
@@ -83,6 +91,7 @@ class UserPreferencesRepositoryTest {
             defaultWorkEndTime = "16:00",
             defaultFirstBreakDuration = 10,
             defaultSecondBreakDuration = 20,
+            dailyTargetMinutes = 450,
             updatedAt = 9_000L
         )
 
@@ -92,6 +101,7 @@ class UserPreferencesRepositoryTest {
         val remote = repository.current()
         assertEquals("08:00", remote.defaultWorkStartTime)
         assertEquals(10, remote.defaultFirstBreakDuration)
+        assertEquals(450, remote.dailyTargetMinutes)
         assertEquals(9_000L, remote.settingsUpdatedAt)
 
         assertFalse(
@@ -100,6 +110,7 @@ class UserPreferencesRepositoryTest {
                 defaultWorkEndTime = "15:00",
                 defaultFirstBreakDuration = 1,
                 defaultSecondBreakDuration = 2,
+                dailyTargetMinutes = 400,
                 updatedAt = 9_000L
             )
         )

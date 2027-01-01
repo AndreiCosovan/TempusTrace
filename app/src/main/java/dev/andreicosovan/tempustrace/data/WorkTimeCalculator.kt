@@ -24,8 +24,14 @@ object WorkTimeCalculator {
 
     const val MAX_BREAK_MINUTES = 120
 
-    /** Fixed net target per completed workday (40-hour week). Default shift settings only prefill input. */
+    /** Default net daily target (8h / 40-hour week). The live setting is snapshotted onto each workday. */
     const val DAILY_TARGET_MINUTES = 480
+    const val MAX_DAILY_TARGET_MINUTES = 24 * 60
+
+    fun resolvedTargetMinutes(remote: Int?, local: Int? = null): Int {
+        val value = remote ?: local ?: DAILY_TARGET_MINUTES
+        return if (value > 0) value else DAILY_TARGET_MINUTES
+    }
 
     fun netMinutes(workDay: WorkDay, breaks: List<Break>): Long? {
         val end = workDay.endTime ?: return null
@@ -83,7 +89,9 @@ object WorkTimeCalculator {
             totalMonthMinutes = thisMonth.sumOf { it.second },
             daysWorkedThisWeek = thisWeek.size,
             daysWorkedThisMonth = thisMonth.size,
-            timeBalanceMinutes = totalMinutes - days * DAILY_TARGET_MINUTES
+            timeBalanceMinutes = completed.sumOf { (entry, minutes) ->
+                minutes - resolvedTargetMinutes(entry.workDay.targetMinutes)
+            }
         )
     }
 

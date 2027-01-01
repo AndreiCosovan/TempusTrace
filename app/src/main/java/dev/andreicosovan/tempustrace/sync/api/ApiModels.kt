@@ -57,6 +57,7 @@ data class RemoteWorkDay(
     val date: String,
     val startTime: String,
     val endTime: String? = null,
+    val targetMinutes: Int? = null,
     val updatedAt: String,
     val deletedAt: String? = null,
     val serverSeq: Long
@@ -81,6 +82,7 @@ data class RemoteSettings(
     val defaultWorkEndTime: String,
     val defaultFirstBreakDuration: Int,
     val defaultSecondBreakDuration: Int,
+    val dailyTargetMinutes: Int? = null,
     val updatedAt: String,
     val serverSeq: Long
 )
@@ -104,7 +106,8 @@ data class SyncMutation(
 data class WorkDayPayload(
     val date: String,
     val startTime: String,
-    val endTime: String? = null
+    val endTime: String? = null,
+    val targetMinutes: Int? = null
 )
 
 @Serializable
@@ -120,7 +123,8 @@ data class SettingsPayload(
     val defaultWorkStartTime: String,
     val defaultWorkEndTime: String,
     val defaultFirstBreakDuration: Int,
-    val defaultSecondBreakDuration: Int
+    val defaultSecondBreakDuration: Int,
+    val dailyTargetMinutes: Int? = null
 )
 
 @Serializable

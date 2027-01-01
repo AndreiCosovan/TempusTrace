@@ -1,5 +1,6 @@
 package dev.andreicosovan.tempustrace.data
 
+import androidx.room.ColumnInfo
 import androidx.room.Entity
 import androidx.room.Index
 import androidx.room.PrimaryKey
@@ -17,6 +18,9 @@ data class WorkDay(
     val date: LocalDate,
     val startTime: LocalTime,
     val endTime: LocalTime? = null,
+    /** Net daily target snapshotted when this workday was created. Later setting changes do not rewrite it. */
+    @ColumnInfo(defaultValue = "480")
+    val targetMinutes: Int = 480,
     val syncId: String = UUID.randomUUID().toString(),
     val updatedAt: Long = System.currentTimeMillis(),
     val deletedAt: Long? = null,

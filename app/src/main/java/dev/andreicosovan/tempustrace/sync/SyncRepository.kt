@@ -5,6 +5,7 @@ import dev.andreicosovan.tempustrace.data.AppDatabase
 import dev.andreicosovan.tempustrace.data.Break
 import dev.andreicosovan.tempustrace.data.UserPreferencesRepository
 import dev.andreicosovan.tempustrace.data.WorkDay
+import dev.andreicosovan.tempustrace.data.WorkTimeCalculator
 import dev.andreicosovan.tempustrace.sync.api.BreakPayload
 import dev.andreicosovan.tempustrace.sync.api.RemoteBreak
 import dev.andreicosovan.tempustrace.sync.api.RemoteSettings
@@ -127,7 +128,8 @@ class SyncRepository(
                     defaultWorkStartTime = SyncClocks.formatSettingsTime(current.defaultWorkStartTime),
                     defaultWorkEndTime = SyncClocks.formatSettingsTime(current.defaultWorkEndTime),
                     defaultFirstBreakDuration = current.defaultFirstBreakDuration,
-                    defaultSecondBreakDuration = current.defaultSecondBreakDuration
+                    defaultSecondBreakDuration = current.defaultSecondBreakDuration,
+                    dailyTargetMinutes = current.dailyTargetMinutes
                 )
             ).jsonObject,
             updatedAt = updatedAt,
@@ -214,6 +216,10 @@ class SyncRepository(
             date = LocalDate.parse(remote.date),
             startTime = LocalTime.parse(remote.startTime),
             endTime = remote.endTime?.let(LocalTime::parse),
+            targetMinutes = WorkTimeCalculator.resolvedTargetMinutes(
+                remote.targetMinutes,
+                existing?.targetMinutes
+            ),
             syncId = remote.id,
             updatedAt = remoteUpdatedAt,
             deletedAt = remote.deletedAt?.let(SyncClocks::parseEpochMillis),
@@ -255,11 +261,16 @@ class SyncRepository(
 
     private suspend fun applySettings(remote: RemoteSettings) {
         val remoteUpdatedAt = SyncClocks.parseEpochMillis(remote.updatedAt)
+        val localTarget = preferences.current().dailyTargetMinutes
         val applied = preferences.applyRemoteSettingsIfNewer(
             defaultWorkStartTime = remote.defaultWorkStartTime,
             defaultWorkEndTime = remote.defaultWorkEndTime,
             defaultFirstBreakDuration = remote.defaultFirstBreakDuration,
             defaultSecondBreakDuration = remote.defaultSecondBreakDuration,
+            dailyTargetMinutes = WorkTimeCalculator.resolvedTargetMinutes(
+                remote.dailyTargetMinutes,
+                localTarget
+            ),
             updatedAt = remoteUpdatedAt
         )
         if (!applied) return
@@ -277,7 +288,8 @@ class SyncRepository(
                 WorkDayPayload(
                     date = date.toString(),
                     startTime = SyncClocks.formatTime(startTime),
-                    endTime = endTime?.let(SyncClocks::formatTime)
+                    endTime = endTime?.let(SyncClocks::formatTime),
+                    targetMinutes = targetMinutes
                 )
             ).jsonObject,
             updatedAt = updatedAt,

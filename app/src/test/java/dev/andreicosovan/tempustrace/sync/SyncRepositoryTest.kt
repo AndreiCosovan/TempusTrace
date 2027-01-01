@@ -121,6 +121,7 @@ class SyncRepositoryTest {
         assertEquals("2026-12-11", workPayload.date)
         assertEquals("09:00:00", workPayload.startTime)
         assertEquals("17:00:00", workPayload.endTime)
+        assertEquals(480, workPayload.targetMinutes)
         val breakPayload = SyncJson.instance.decodeFromJsonElement<BreakPayload>(breakMutation.payload)
         assertEquals("day-1", breakPayload.workDayId)
         assertEquals("11:00:00", breakPayload.startTime)
@@ -130,6 +131,7 @@ class SyncRepositoryTest {
         val settingsPayload = SyncJson.instance.decodeFromJsonElement<SettingsPayload>(settings.payload)
         assertEquals("08:30", settingsPayload.defaultWorkStartTime)
         assertEquals("17:00", settingsPayload.defaultWorkEndTime)
+        assertEquals(480, settingsPayload.dailyTargetMinutes)
         assertFalse(database.workDayDao().getWorkDayBySyncId("day-1")!!.dirty)
         assertFalse(database.breakDao().getBreakBySyncId("break-1")!!.dirty)
         assertFalse(syncState.current().settingsDirty)
@@ -447,11 +449,109 @@ class SyncRepositoryTest {
         assertEquals("16:15", stored.defaultWorkEndTime)
         assertEquals(20, stored.defaultFirstBreakDuration)
         assertEquals(40, stored.defaultSecondBreakDuration)
+        assertEquals(480, stored.dailyTargetMinutes)
         assertEquals(Instant.parse(remoteUpdatedAt).toEpochMilli(), stored.settingsUpdatedAt)
         assertFalse(syncState.current().settingsDirty)
         assertEquals(Instant.parse(remoteUpdatedAt).toEpochMilli(), syncState.current().lastPushedSettingsUpdatedAt)
         assertEquals(changesAfterEdit, preferenceChanges)
         assertTrue(posts.isEmpty())
+    }
+
+    @Test
+    fun pullWithoutOptionalTargetFieldsFallsBackToLocalOr480() = runBlocking {
+        preferences.updateDailyTargetMinutes(450)
+        val editedAt = preferences.current().settingsUpdatedAt
+        syncState.markSettingsPushed(editedAt)
+        insertDay(syncId = "local-day", updatedAt = 1_000, dirty = false, targetMinutes = 420)
+        script(
+            onGet = {
+                jsonResponse(
+                    """
+                    {
+                      "workDays": [
+                        {
+                          "id": "local-day",
+                          "date": "2026-12-11",
+                          "startTime": "09:00:00",
+                          "endTime": "17:00:00",
+                          "updatedAt": "2026-12-11T18:00:00Z",
+                          "deletedAt": null,
+                          "serverSeq": 1
+                        },
+                        {
+                          "id": "new-day",
+                          "date": "2026-12-12",
+                          "startTime": "09:00:00",
+                          "endTime": "16:00:00",
+                          "updatedAt": "2026-12-11T18:00:00Z",
+                          "deletedAt": null,
+                          "serverSeq": 2
+                        }
+                      ],
+                      "breaks": [],
+                      "settings": {
+                        "userId": "11111111-1111-1111-1111-111111111111",
+                        "defaultWorkStartTime": "07:45",
+                        "defaultWorkEndTime": "16:15",
+                        "defaultFirstBreakDuration": 20,
+                        "defaultSecondBreakDuration": 40,
+                        "updatedAt": "2026-12-12T00:00:00Z",
+                        "serverSeq": 3
+                      },
+                      "nextCursor": 3,
+                      "hasMore": false
+                    }
+                    """.trimIndent()
+                )
+            }
+        )
+
+        repository.syncNow()
+
+        assertEquals(420, database.workDayDao().getWorkDayBySyncId("local-day")!!.targetMinutes)
+        assertEquals(480, database.workDayDao().getWorkDayBySyncId("new-day")!!.targetMinutes)
+        assertEquals(450, preferences.current().dailyTargetMinutes)
+        assertEquals("07:45", preferences.current().defaultWorkStartTime)
+    }
+
+    @Test
+    fun pullAppliesRemoteTargetFieldsWhenPresent() = runBlocking {
+        runBlocking { syncState.markSettingsPushed(0) }
+        script(
+            onGet = {
+                jsonResponse(
+                    encode(
+                        SyncPullResponse(
+                            workDays = listOf(
+                                remoteDay(
+                                    id = "remote-target",
+                                    updatedAt = "2026-12-11T18:00:00Z",
+                                    serverSeq = 1,
+                                    targetMinutes = 390
+                                )
+                            ),
+                            settings = RemoteSettings(
+                                userId = "11111111-1111-1111-1111-111111111111",
+                                defaultWorkStartTime = "08:00",
+                                defaultWorkEndTime = "16:00",
+                                defaultFirstBreakDuration = 15,
+                                defaultSecondBreakDuration = 30,
+                                dailyTargetMinutes = 390,
+                                updatedAt = "2026-12-12T00:00:00Z",
+                                serverSeq = 2
+                            ),
+                            nextCursor = 2,
+                            hasMore = false
+                        )
+                    )
+                )
+            }
+        )
+
+        repository.syncNow()
+
+        assertEquals(390, database.workDayDao().getWorkDayBySyncId("remote-target")!!.targetMinutes)
+        assertEquals(390, preferences.current().dailyTargetMinutes)
     }
 
     @Test
@@ -510,13 +610,15 @@ class SyncRepositoryTest {
         updatedAt: Long,
         end: LocalTime? = LocalTime.of(17, 0),
         date: LocalDate = LocalDate.of(2026, 12, 11),
-        dirty: Boolean = true
+        dirty: Boolean = true,
+        targetMinutes: Int = 480
     ): WorkDay {
         val id = database.workDayDao().insertWorkDay(
             WorkDay(
                 date = date,
                 startTime = LocalTime.of(9, 0),
                 endTime = end,
+                targetMinutes = targetMinutes,
                 syncId = syncId,
                 updatedAt = updatedAt,
                 deletedAt = null,
@@ -547,13 +649,15 @@ class SyncRepositoryTest {
         serverSeq: Long,
         end: String? = "17:00:00",
         deletedAt: String? = null,
-        date: String = "2026-12-11"
+        date: String = "2026-12-11",
+        targetMinutes: Int? = null
     ): RemoteWorkDay {
         return RemoteWorkDay(
             id = id,
             date = date,
             startTime = "09:00:00",
             endTime = end,
+            targetMinutes = targetMinutes,
             updatedAt = updatedAt,
             deletedAt = deletedAt,
             serverSeq = serverSeq

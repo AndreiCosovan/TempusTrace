@@ -109,6 +109,7 @@ class AccountFragment : Fragment() {
             binding.editWorkEnd.setText(preferences.defaultWorkEndTime)
             binding.editFirstBreak.setText(preferences.defaultFirstBreakDuration.toString())
             binding.editSecondBreak.setText(preferences.defaultSecondBreakDuration.toString())
+            binding.editDailyTarget.setText(preferences.dailyTargetMinutes.toString())
         }
 
         viewModel.saveStatus.observe(viewLifecycleOwner) { result ->
@@ -230,6 +231,7 @@ class AccountFragment : Fragment() {
         val endTime = binding.editWorkEnd.text.toString()
         val firstBreakDuration = binding.editFirstBreak.text.toString().toIntOrNull() ?: 18
         val secondBreakDuration = binding.editSecondBreak.text.toString().toIntOrNull() ?: 36
+        val dailyTargetMinutes = binding.editDailyTarget.text.toString().toIntOrNull()
 
         // Input validation
         if (startTime.isEmpty() || endTime.isEmpty()) {
@@ -240,12 +242,24 @@ class AccountFragment : Fragment() {
             ).show()
             return
         }
+        if (dailyTargetMinutes == null ||
+            dailyTargetMinutes < 1 ||
+            dailyTargetMinutes > WorkTimeCalculator.MAX_DAILY_TARGET_MINUTES
+        ) {
+            Snackbar.make(
+                binding.root,
+                getString(R.string.daily_target_invalid),
+                Snackbar.LENGTH_SHORT
+            ).show()
+            return
+        }
 
         viewModel.savePreferences(
             startTime,
             endTime,
             firstBreakDuration,
-            secondBreakDuration
+            secondBreakDuration,
+            dailyTargetMinutes
         )
     }
 
