@@ -41,10 +41,12 @@ object AppModule {
     @Provides
     fun provideWorkDayRepository(
         database: AppDatabase,
+        userPreferencesRepository: UserPreferencesRepository,
         syncScheduler: SyncScheduler
     ): WorkDayRepository {
         return WorkDayRepository(
             database = database,
+            currentTargetMinutes = { userPreferencesRepository.current().dailyTargetMinutes },
             onLocalChange = syncScheduler::onLocalDataChanged
         )
     }

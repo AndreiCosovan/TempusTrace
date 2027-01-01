@@ -36,6 +36,7 @@ class UserPreferencesRepository(
         val DEFAULT_WORK_END_TIME = stringPreferencesKey("default_work_end_time")
         val DEFAULT_FIRST_BREAK_DURATION = intPreferencesKey("default_first_break_duration")
         val DEFAULT_SECOND_BREAK_DURATION = intPreferencesKey("default_second_break_duration")
+        val DAILY_TARGET_MINUTES = intPreferencesKey("daily_target_minutes")
         val SETTINGS_UPDATED_AT = longPreferencesKey("settings_updated_at")
     }
 
@@ -54,6 +55,9 @@ class UserPreferencesRepository(
                 defaultWorkEndTime = preferences[DEFAULT_WORK_END_TIME] ?: "17:00",
                 defaultFirstBreakDuration = preferences[DEFAULT_FIRST_BREAK_DURATION] ?: 18,
                 defaultSecondBreakDuration = preferences[DEFAULT_SECOND_BREAK_DURATION] ?: 36,
+                dailyTargetMinutes = WorkTimeCalculator.resolvedTargetMinutes(
+                    preferences[DAILY_TARGET_MINUTES]
+                ),
                 settingsUpdatedAt = preferences[SETTINGS_UPDATED_AT] ?: 0L
             )
         }
@@ -83,6 +87,12 @@ class UserPreferencesRepository(
         }
     }
 
+    suspend fun updateDailyTargetMinutes(minutes: Int) {
+        editSettings { preferences ->
+            preferences[DAILY_TARGET_MINUTES] = WorkTimeCalculator.resolvedTargetMinutes(minutes)
+        }
+    }
+
     suspend fun current(): UserPreferences = userPreferencesFlow.first()
 
     /**
@@ -94,6 +104,7 @@ class UserPreferencesRepository(
         defaultWorkEndTime: String,
         defaultFirstBreakDuration: Int,
         defaultSecondBreakDuration: Int,
+        dailyTargetMinutes: Int,
         updatedAt: Long
     ): Boolean {
         var applied = false
@@ -104,6 +115,7 @@ class UserPreferencesRepository(
                 preferences[DEFAULT_WORK_END_TIME] = defaultWorkEndTime
                 preferences[DEFAULT_FIRST_BREAK_DURATION] = defaultFirstBreakDuration
                 preferences[DEFAULT_SECOND_BREAK_DURATION] = defaultSecondBreakDuration
+                preferences[DAILY_TARGET_MINUTES] = WorkTimeCalculator.resolvedTargetMinutes(dailyTargetMinutes)
                 preferences[SETTINGS_UPDATED_AT] = updatedAt
                 applied = true
             }
@@ -127,5 +139,6 @@ data class UserPreferences(
     val defaultWorkEndTime: String,
     val defaultFirstBreakDuration: Int,
     val defaultSecondBreakDuration: Int,
+    val dailyTargetMinutes: Int = WorkTimeCalculator.DAILY_TARGET_MINUTES,
     val settingsUpdatedAt: Long = 0L
 )

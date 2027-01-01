@@ -19,12 +19,13 @@ TempusTrace is a modern Android time tracking application designed to help you m
 - **Weekly Statistics**: Days worked and total hours for the current week
 - **Monthly Overview**: Comprehensive monthly work tracking
 - **Overall Statistics**: Total tracked days and average daily hours
-- **Time Balance**: Track overtime or undertime with visual indicators
+- **Time Balance**: Track overtime or undertime against each day's snapshotted daily target
 - **Recent Workdays**: Quick overview of recent work sessions
 
 ### User Preferences
 - **Customizable Work Hours**: Set default start and end times
 - **Flexible Break Durations**: Configure break lengths to match your schedule
+- **Daily Target Work Time**: Set the net Sollzeit used for new workdays (default 8 hours)
 - **Persistent Settings**: All preferences saved locally using DataStore
 
 ### Optional cloud sync
@@ -149,6 +150,7 @@ data class WorkDay(
     val date: LocalDate,
     val startTime: LocalTime,
     val endTime: LocalTime?,
+    val targetMinutes: Int,
     val syncId: String,
     val updatedAt: Long,
     val deletedAt: Long?,

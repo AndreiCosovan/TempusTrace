@@ -31,12 +31,6 @@ class WorkDayRepositoryTest {
     private var nextSyncId = 0
 
     private val date: LocalDate = LocalDate.of(2026, 9, 23)
-    private val preferences = UserPreferences(
-        defaultWorkStartTime = "09:00",
-        defaultWorkEndTime = "17:00",
-        defaultFirstBreakDuration = 18,
-        defaultSecondBreakDuration = 36
-    )
 
     @Before
     fun setUp() {
@@ -68,6 +62,7 @@ class WorkDayRepositoryTest {
         assertEquals(date, day.date)
         assertEquals("sync-0", day.syncId)
         assertEquals(5_000L, day.updatedAt)
+        assertEquals(WorkTimeCalculator.DAILY_TARGET_MINUTES, day.targetMinutes)
         assertNull(day.deletedAt)
         assertTrue(day.dirty)
         assertEquals(1L, database.longQuery("SELECT COUNT(*) FROM work_days"))
@@ -90,6 +85,7 @@ class WorkDayRepositoryTest {
 
         val updated = database.workDayDao().getWorkDayById(saved.id)!!
         assertEquals(LocalTime.of(18, 0), updated.endTime)
+        assertEquals(saved.targetMinutes, updated.targetMinutes)
         assertEquals(saved.syncId, updated.syncId)
         assertEquals(saved.id, updated.id)
         assertEquals(8_000L, updated.updatedAt)
@@ -189,8 +185,31 @@ class WorkDayRepositoryTest {
             database.longQuery("SELECT COUNT(*) FROM breaks WHERE id = ${hidden.id} AND deletedAt = 8500")
         )
 
-        val stats = WorkTimeCalculator.stats(listOf(visible), preferences, date, DayOfWeek.MONDAY)
+        val stats = WorkTimeCalculator.stats(listOf(visible), date, DayOfWeek.MONDAY)
         assertEquals(444L, stats.totalWeekMinutes)
+    }
+
+    @Test
+    fun saveSnapshotsTheCurrentTargetAndEditsKeepIt() = runBlocking {
+        var currentTarget = 450
+        val snapshotting = WorkDayRepository(
+            database,
+            nowMillis = { now },
+            newSyncId = { "sync-${nextSyncId++}" },
+            currentTargetMinutes = { currentTarget }
+        )
+
+        assertTrue(snapshotting.saveWorkDay(date, LocalTime.of(9, 0), LocalTime.of(17, 0), 18, 36))
+        val saved = database.workDayDao().getWorkDayById(1)!!
+        assertEquals(450, saved.targetMinutes)
+
+        currentTarget = 420
+        now = 8_000L
+        snapshotting.updateWorkDay(saved.copy(endTime = LocalTime.of(18, 0), targetMinutes = 300))
+
+        val updated = database.workDayDao().getWorkDayById(saved.id)!!
+        assertEquals(LocalTime.of(18, 0), updated.endTime)
+        assertEquals(450, updated.targetMinutes)
     }
 
     @Test

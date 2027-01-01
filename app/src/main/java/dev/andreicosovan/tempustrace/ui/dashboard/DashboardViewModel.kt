@@ -4,13 +4,11 @@ import androidx.lifecycle.LiveData
 import androidx.lifecycle.MutableLiveData
 import androidx.lifecycle.ViewModel
 import androidx.lifecycle.viewModelScope
-import dev.andreicosovan.tempustrace.data.UserPreferencesRepository
 import dev.andreicosovan.tempustrace.data.WorkDayRepository
 import dev.andreicosovan.tempustrace.data.WorkDayWithBreaks
 import dev.andreicosovan.tempustrace.data.WorkStats
 import dev.andreicosovan.tempustrace.data.WorkTimeCalculator
 import dagger.hilt.android.lifecycle.HiltViewModel
-import kotlinx.coroutines.flow.combine
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.temporal.WeekFields
@@ -19,8 +17,7 @@ import javax.inject.Inject
 
 @HiltViewModel
 class DashboardViewModel @Inject constructor(
-    private val workDayRepository: WorkDayRepository,
-    private val userPreferencesRepository: UserPreferencesRepository
+    private val workDayRepository: WorkDayRepository
 ) : ViewModel() {
 
     private val _workStats = MutableLiveData(WorkStats())
@@ -34,15 +31,10 @@ class DashboardViewModel @Inject constructor(
 
     init {
         viewModelScope.launch {
-            combine(
-                workDayRepository.observeWorkDaysWithBreaks(),
-                userPreferencesRepository.userPreferencesFlow
-            ) { days, preferences ->
+            workDayRepository.observeWorkDaysWithBreaks().collect { days ->
                 val weekStart = WeekFields.of(Locale.getDefault()).firstDayOfWeek
-                days to WorkTimeCalculator.stats(days, preferences, LocalDate.now(), weekStart)
-            }.collect { (days, stats) ->
                 _recentWorkDays.value = days
-                _workStats.value = stats
+                _workStats.value = WorkTimeCalculator.stats(days, LocalDate.now(), weekStart)
                 _loading.value = false
             }
         }
