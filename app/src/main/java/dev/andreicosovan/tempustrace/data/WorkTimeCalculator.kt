@@ -24,21 +24,13 @@ object WorkTimeCalculator {
 
     const val MAX_BREAK_MINUTES = 120
 
+    /** Fixed net target per completed workday (40-hour week). Default shift settings only prefill input. */
+    const val DAILY_TARGET_MINUTES = 480
+
     fun netMinutes(workDay: WorkDay, breaks: List<Break>): Long? {
         val end = workDay.endTime ?: return null
         val breakMinutes = breaks.sumOf { it.durationMinutes ?: 0 }
         return Duration.between(workDay.startTime, end).toMinutes() - breakMinutes
-    }
-
-    /** A normal day is the configured shift minus the configured breaks, not a flat 8 hours. */
-    fun expectedNetMinutes(preferences: UserPreferences): Long {
-        val start = runCatching { LocalTime.parse(preferences.defaultWorkStartTime) }.getOrNull() ?: return 0
-        val end = runCatching { LocalTime.parse(preferences.defaultWorkEndTime) }.getOrNull() ?: return 0
-        val gross = Duration.between(start, end).toMinutes()
-        if (gross <= 0) return 0
-        val breakMinutes = preferences.defaultFirstBreakDuration.toLong() +
-            preferences.defaultSecondBreakDuration.toLong()
-        return (gross - breakMinutes).coerceAtLeast(0)
     }
 
     /** @return an error message, or null when the entry can be saved. */
@@ -66,7 +58,6 @@ object WorkTimeCalculator {
 
     fun stats(
         entries: List<WorkDayWithBreaks>,
-        preferences: UserPreferences,
         today: LocalDate,
         weekStart: DayOfWeek
     ): WorkStats {
@@ -85,7 +76,6 @@ object WorkTimeCalculator {
         }
         val totalMinutes = completed.sumOf { it.second }
         val days = completed.size
-        val expected = expectedNetMinutes(preferences)
         return WorkStats(
             totalTrackedDays = days,
             averageDailyMinutes = if (days == 0) 0 else totalMinutes / days,
@@ -93,7 +83,7 @@ object WorkTimeCalculator {
             totalMonthMinutes = thisMonth.sumOf { it.second },
             daysWorkedThisWeek = thisWeek.size,
             daysWorkedThisMonth = thisMonth.size,
-            timeBalanceMinutes = totalMinutes - days * expected
+            timeBalanceMinutes = totalMinutes - days * DAILY_TARGET_MINUTES
         )
     }
 

@@ -31,12 +31,6 @@ class WorkDayRepositoryTest {
     private var nextSyncId = 0
 
     private val date: LocalDate = LocalDate.of(2026, 9, 23)
-    private val preferences = UserPreferences(
-        defaultWorkStartTime = "09:00",
-        defaultWorkEndTime = "17:00",
-        defaultFirstBreakDuration = 18,
-        defaultSecondBreakDuration = 36
-    )
 
     @Before
     fun setUp() {
@@ -189,7 +183,7 @@ class WorkDayRepositoryTest {
             database.longQuery("SELECT COUNT(*) FROM breaks WHERE id = ${hidden.id} AND deletedAt = 8500")
         )
 
-        val stats = WorkTimeCalculator.stats(listOf(visible), preferences, date, DayOfWeek.MONDAY)
+        val stats = WorkTimeCalculator.stats(listOf(visible), date, DayOfWeek.MONDAY)
         assertEquals(444L, stats.totalWeekMinutes)
     }
 
